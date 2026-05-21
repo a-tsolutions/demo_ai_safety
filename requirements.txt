@@ -1,0 +1,22 @@
+# PPE AI Detection Platform — Python dependencies
+# Install with:  pip install -r requirements.txt
+
+# Core detection framework (includes PyTorch, torchvision)
+ultralytics>=8.0.0
+
+# Computer vision
+opencv-python>=4.8.0
+
+# Numerical / array operations (used by ultralytics + alarm tone generation)
+numpy>=1.24.0
+
+# Audio alarm playback (cross-platform)
+# pygame is used for alarm playback; falls back to winsound / afplay / aplay
+pygame>=2.5.0
+
+# Voice callout / TTS (cross-platform field announcements)
+# Falls back to system TTS (say / SAPI / espeak) if not installed
+pyttsx3>=2.90
+
+# Used by ultralytics hub downloads (already a dep, listed explicitly)
+requests>=2.28.0
