@@ -1,0 +1,2083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSGx — PPE AI Safety Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-base:       oklch(10%  0.015 245);
+  --bg-surface:    oklch(13.5% 0.018 245);
+  --bg-elevated:   oklch(17%  0.018 245);
+  --bg-highlight:  oklch(21%  0.018 245);
+  --border-subtle: oklch(21%  0.018 245);
+  --border-mid:    oklch(27%  0.015 245);
+
+  --text-primary:   oklch(93% 0.008 245);
+  --text-secondary: oklch(62% 0.008 245);
+  --text-tertiary:  oklch(42% 0.008 245);
+
+  --brand-red:      oklch(47% 0.22 22);
+  --brand-red-dim:  oklch(25% 0.12 22);
+
+  --ok:      oklch(57% 0.18 145);
+  --ok-bg:   oklch(19% 0.07 145);
+  --ok-dim:  oklch(14% 0.04 145);
+
+  --vio:     oklch(56% 0.22 25);
+  --vio-bg:  oklch(19% 0.10 25);
+  --vio-dim: oklch(14% 0.05 25);
+
+  --warn:    oklch(72% 0.17 68);
+  --warn-bg: oklch(21% 0.09 68);
+
+  --off:     oklch(33% 0.005 245);
+
+  --r: 4px;
+  --gap: 9px;
+  --font: 'Inter', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%; overflow: hidden;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── Shell ─────────────────────────────────────── */
+.shell {
+  display: grid;
+  grid-template-rows: 50px 46px 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ─── Topbar ─────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px 0 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand svg { height: 32px; width: auto; }
+
+.brand-rule {
+  width: 1px; height: 22px;
+  background: var(--border-mid);
+}
+
+.platform-name {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.topbar-gap { flex: 1; }
+
+.site-block { text-align: right; }
+.site-key {
+  font-size: 9px; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.site-val {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-primary);
+}
+
+.clock {
+  font-size: 13px; font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  min-width: 70px;
+  text-align: center;
+}
+
+.mute-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 10px;
+  background: none;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--r);
+  color: var(--text-secondary);
+  font-size: 10px; font-family: var(--font); font-weight: 500;
+  cursor: pointer;
+  transition: all 140ms ease-out;
+  white-space: nowrap;
+}
+.mute-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.mute-btn.muted { color: var(--vio); border-color: var(--vio-bg); }
+
+/* ─── Audio device selector ──────────────────────── */
+.dev-wrap { position: relative; }
+.dev-menu {
+  position: absolute; top: calc(100% + 6px); right: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-mid);
+  border-radius: var(--r);
+  min-width: 230px;
+  z-index: 200;
+  padding: 4px 0;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+.dev-menu-head {
+  padding: 6px 12px 4px;
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
+}
+.dev-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-size: 11px; color: var(--text-secondary);
+  transition: background 100ms;
+}
+.dev-item:hover  { background: var(--bg-highlight); color: var(--text-primary); }
+.dev-item.active { color: var(--ok); }
+.dev-item.active::before { content: '✓'; font-size: 10px; width: 12px; }
+.dev-item:not(.active)::before { content: ''; width: 12px; display: inline-block; }
+
+.live-pill {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok);
+  border-radius: var(--r);
+  font-size: 9px; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--ok);
+}
+.live-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+/* ─── Stats bar ──────────────────────────────────── */
+.statsbar {
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.stat-col { display: flex; flex-direction: column; justify-content: center; }
+
+.stat-key {
+  font-size: 9px; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.stat-num {
+  font-size: 20px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.stat-num.n { color: var(--text-primary); }
+.stat-num.g { color: var(--ok); }
+.stat-num.r { color: var(--vio); }
+
+.stat-sub {
+  font-size: 9px; font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+}
+
+.stat-gap { flex: 1; }
+
+.rate-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+}
+.rate-key {
+  font-size: 9px; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.rate-bar {
+  width: 110px; height: 5px;
+  background: var(--bg-highlight);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.rate-fill {
+  height: 100%; border-radius: 3px;
+  transition: width .5s ease-out, background .5s ease-out;
+}
+.rate-pct {
+  font-size: 14px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: right;
+}
+
+/* ─── Content ────────────────────────────────────── */
+.content {
+  display: grid;
+  grid-template-columns: 188px 1fr 276px;
+  overflow: hidden;
+}
+
+/* ─── Camera sidebar ─────────────────────────────── */
+.cam-sidebar {
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  overflow-y: auto;
+  padding: 10px 0;
+}
+.cam-sidebar::-webkit-scrollbar { width: 3px; }
+.cam-sidebar::-webkit-scrollbar-thumb { background: var(--border-mid); }
+
+.sidebar-head {
+  padding: 0 12px 7px;
+  font-size: 9px; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.cam-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background 110ms ease-out;
+}
+.cam-row:hover { background: var(--bg-elevated); }
+.cam-row.active { background: var(--bg-elevated); border-left-color: var(--brand-red); }
+
+.cstatus {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+}
+.cstatus.ok   { background: var(--ok); }
+.cstatus.vio  { background: var(--vio); animation: pulse-vio 1s ease-in-out infinite; }
+.cstatus.warn { background: var(--warn); }
+.cstatus.off  { background: var(--off); }
+
+@keyframes pulse-vio {
+  0%,100% { box-shadow: 0 0 0 0 oklch(56% 0.22 25 / 0.5); }
+  50%     { box-shadow: 0 0 0 4px oklch(56% 0.22 25 / 0); }
+}
+
+.cam-info { flex: 1; min-width: 0; }
+.cam-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam-sub  { font-size: 9px; color: var(--text-tertiary); }
+
+.cam-badge {
+  font-size: 9px; font-weight: 700;
+  padding: 2px 6px; border-radius: 10px;
+  background: var(--vio-bg); color: var(--vio);
+}
+.cam-badge.zero { background: transparent; color: var(--text-tertiary); }
+
+.sidebar-sep { height: 1px; background: var(--border-subtle); margin: 6px 12px; }
+
+/* Sidebar summary box */
+.sidebar-summary {
+  margin: 8px 10px 0;
+  padding: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r);
+}
+.ss-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.ss-row:last-child { margin-bottom: 0; }
+.ss-key { font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-tertiary); }
+.ss-val { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ss-val.ok  { color: var(--ok); }
+.ss-val.vio { color: var(--vio); }
+.ss-val.n   { color: var(--text-primary); }
+
+/* ─── Camera grid ────────────────────────────────── */
+.cam-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--gap);
+  padding: var(--gap);
+  background: var(--bg-base);
+  overflow: hidden;
+}
+
+.cam-tile {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.cam-tile:hover   { border-color: var(--border-mid); }
+.cam-tile.ok-tile { border-color: oklch(57% 0.18 145 / .45); }
+.cam-tile.vio-tile {
+  border-color: var(--vio);
+  box-shadow: 0 0 0 1px var(--vio);
+  animation: tile-pulse 1.5s ease-in-out infinite;
+}
+.cam-tile.warn-tile { border-color: oklch(72% 0.17 68 / .45); }
+.cam-tile.off-tile  { border-color: var(--border-subtle); }
+
+@keyframes tile-pulse {
+  0%,100% { box-shadow: 0 0 0 1px var(--vio); }
+  50%     { box-shadow: 0 0 0 3px oklch(56% 0.22 25 / 0); }
+}
+
+.cam-tile canvas { width: 100%; height: 100%; display: block; }
+
+.cam-hud-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: 6px 8px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(180deg, rgba(0,0,0,.72) 0%, transparent 100%);
+  pointer-events: none;
+}
+.hud-name {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase;
+  color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
+.hud-badge {
+  font-size: 8px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 3px;
+}
+.hud-badge.ok   { background: var(--ok);   color: #000; }
+.hud-badge.vio  { background: var(--vio);  color: #fff; }
+.hud-badge.warn { background: var(--warn); color: #000; }
+.hud-badge.off  { background: rgba(0,0,0,.55); color: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.15); }
+
+.cam-hud-bot {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 14px 8px 5px;
+  background: linear-gradient(0deg, rgba(0,0,0,.72) 0%, transparent 100%);
+  display: flex; align-items: flex-end; justify-content: space-between;
+  pointer-events: none;
+}
+.hud-ts  { font-size: 9px; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.hud-fps { font-size: 9px; color: rgba(255,255,255,.35); font-variant-numeric: tabular-nums; }
+
+.no-signal {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+  gap: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-tertiary);
+}
+.no-signal-icon { font-size: 22px; opacity: .4; }
+.no-signal-text { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ─── Right panel ────────────────────────────────── */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.panel-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.panel-title {
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .13em; text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.panel-cnt {
+  font-size: 10px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vio); background: var(--vio-bg);
+  padding: 2px 7px; border-radius: 10px;
+}
+
+.vio-list {
+  flex: 1; overflow-y: auto;
+  padding: 6px 0;
+}
+.vio-list::-webkit-scrollbar { width: 3px; }
+.vio-list::-webkit-scrollbar-thumb { background: var(--border-mid); }
+
+.vio-entry {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  animation: slidein 200ms ease-out;
+}
+.vio-entry:last-child { border-bottom: none; }
+
+@keyframes slidein {
+  from { opacity: 0; transform: translateX(6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.vio-entry-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px;
+}
+.vio-ts   { font-size: 9px; font-variant-numeric: tabular-nums; color: var(--text-tertiary); letter-spacing: .04em; }
+.vio-cam  {
+  font-size: 8px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  padding: 2px 6px; border-radius: 3px;
+}
+.vio-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.vio-tag  {
+  font-size: 9px; font-weight: 600;
+  padding: 2px 6px; border-radius: 3px;
+  background: var(--vio-dim);
+  border: 1px solid var(--vio-bg);
+  color: var(--vio);
+}
+.vio-conf { font-size: 9px; color: var(--text-tertiary); margin-top: 3px; }
+
+.empty-panel {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; gap: 8px;
+}
+.empty-icon { font-size: 26px; opacity: .3; }
+.empty-txt  { font-size: 10px; font-weight: 500; color: var(--text-tertiary); letter-spacing: .05em; }
+
+/* Panel footer: PPE breakdown */
+.panel-footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+.pf-title {
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 8px;
+}
+.pf-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 5px;
+}
+.pf-row:last-child { margin-bottom: 0; }
+.pf-name  { font-size: 10px; font-weight: 500; color: var(--text-secondary); flex: 1; }
+.pf-bar   { width: 70px; height: 3px; background: var(--bg-highlight); border-radius: 2px; overflow: hidden; }
+.pf-fill  { height: 100%; border-radius: 2px; transition: width .5s ease-out; }
+.pf-fill.ok  { background: var(--ok); }
+.pf-fill.bad { background: var(--vio); }
+.pf-num   { font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right; }
+.pf-num.ok  { color: var(--ok); }
+.pf-num.bad { color: var(--vio); }
+
+/* ─── Camera Manager Modal ───────────────────────── */
+#cam-mgr-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.88); z-index: 200;
+  flex-direction: column; overflow: hidden;
+}
+#cam-mgr-overlay.show { display: flex; }
+
+.mgr-header {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 20px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-mid);
+  flex-shrink: 0;
+}
+.mgr-title {
+  font-size: 12px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.mgr-sub { font-size: 11px; color: var(--text-tertiary); margin-left: 4px; }
+.mgr-close {
+  margin-left: auto;
+  padding: 5px 12px;
+  background: none; border: 1px solid var(--border-mid);
+  border-radius: var(--r); color: var(--text-secondary);
+  font-size: 11px; font-family: var(--font); font-weight: 500;
+  cursor: pointer; transition: all 120ms;
+}
+.mgr-close:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+.mgr-body {
+  flex: 1; overflow-y: auto; padding: 20px;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; align-content: start;
+}
+.mgr-body::-webkit-scrollbar { width: 3px; }
+.mgr-body::-webkit-scrollbar-thumb { background: var(--border-mid); }
+
+/* Slot card */
+.slot-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r); padding: 14px;
+  transition: border-color 150ms;
+}
+.slot-card.selected { border-color: var(--brand-red); }
+.slot-card.connected { border-color: oklch(57% .18 145/.6); }
+.slot-card.error-state { border-color: var(--vio); }
+
+.slot-hdr {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+}
+.slot-num {
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.slot-name-input {
+  flex: 1; background: none;
+  border: none; outline: none;
+  font-family: var(--font); font-size: 12px; font-weight: 600;
+  color: var(--text-primary);
+}
+.slot-name-input::placeholder { color: var(--text-tertiary); }
+
+.conn-status {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 10px;
+}
+.conn-status.sim  { background: var(--bg-highlight); color: var(--text-tertiary); }
+.conn-status.live { background: var(--ok-bg); color: var(--ok); }
+.conn-status.connecting { background: var(--warn-bg); color: var(--warn); }
+.conn-status.err  { background: var(--vio-bg); color: var(--vio); }
+
+.conn-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.conn-dot.pulse { animation: blink 1.2s ease-in-out infinite; }
+
+.slot-meta {
+  font-size: 10px; color: var(--text-tertiary);
+  margin-bottom: 12px; min-height: 16px;
+}
+.slot-meta.ok-txt { color: var(--ok); }
+.slot-meta.err-txt { color: var(--vio); }
+
+.slot-actions { display: flex; gap: 8px; }
+.slot-btn {
+  flex: 1; padding: 7px 0; text-align: center;
+  font-family: var(--font); font-size: 10px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase;
+  border-radius: var(--r); cursor: pointer; transition: all 130ms;
+}
+.slot-btn.primary {
+  background: var(--brand-red); border: none; color: #fff;
+}
+.slot-btn.primary:hover { background: oklch(52% .22 22); }
+.slot-btn.secondary {
+  background: none; border: 1px solid var(--border-mid); color: var(--text-secondary);
+}
+.slot-btn.secondary:hover { background: var(--bg-highlight); color: var(--text-primary); }
+.slot-btn.danger {
+  background: none; border: 1px solid var(--vio-bg); color: var(--vio);
+}
+.slot-btn.danger:hover { background: var(--vio-bg); }
+
+/* Connection drawer */
+.conn-drawer {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-mid);
+  padding: 16px 20px 20px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.conn-drawer.hidden { display: none; }
+.drawer-title {
+  font-size: 9px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-tertiary); margin-bottom: 12px;
+}
+.conn-tabs { display: flex; gap: 3px; margin-bottom: 14px; }
+.conn-tab {
+  padding: 6px 14px;
+  background: var(--bg-elevated); border: 1px solid var(--border-mid);
+  border-radius: var(--r); font-size: 10px; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-secondary); cursor: pointer; transition: all 120ms;
+}
+.conn-tab:hover { background: var(--bg-highlight); color: var(--text-primary); }
+.conn-tab.active {
+  background: var(--brand-red-dim); border-color: var(--brand-red);
+  color: var(--text-primary);
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* Device list (webcam) */
+.device-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.device-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  border-radius: var(--r); cursor: pointer; transition: all 120ms;
+}
+.device-item:hover { border-color: var(--border-mid); background: var(--bg-highlight); }
+.device-item.selected { border-color: var(--ok); background: var(--ok-bg); }
+.device-icon { font-size: 16px; }
+.device-info { flex: 1; }
+.device-name { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.device-id   { font-size: 9px; color: var(--text-tertiary); font-family: monospace; }
+.device-check { font-size: 12px; color: var(--ok); display: none; }
+.device-item.selected .device-check { display: block; }
+
+/* URL input */
+.url-row {
+  display: flex; gap: 8px; margin-bottom: 10px;
+}
+.cam-url-input {
+  flex: 1; padding: 8px 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-mid);
+  border-radius: var(--r); color: var(--text-primary);
+  font-family: var(--font); font-size: 11px;
+  outline: none; transition: border-color 120ms;
+}
+.cam-url-input:focus { border-color: var(--brand-red); }
+.cam-url-input::placeholder { color: var(--text-tertiary); }
+
+/* Bluetooth device list */
+.bt-scan-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.scan-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; background: var(--bg-elevated);
+  border: 1px solid var(--border-mid); border-radius: var(--r);
+  color: var(--text-secondary); font-family: var(--font);
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; cursor: pointer; transition: all 120ms;
+}
+.scan-btn:hover { background: var(--bg-highlight); color: var(--text-primary); }
+.scan-btn.scanning { color: var(--warn); border-color: var(--warn-bg); }
+.bt-hint { font-size: 10px; color: var(--text-tertiary); }
+
+.bt-device-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.bt-device-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  border-radius: var(--r); cursor: pointer; transition: all 120ms;
+}
+.bt-device-item:hover { border-color: var(--ok); background: var(--ok-bg); }
+.bt-sig { font-size: 9px; color: var(--text-tertiary); margin-left: auto; }
+
+.conn-note {
+  font-size: 10px; color: var(--text-tertiary);
+  padding: 8px 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  border-radius: var(--r); line-height: 1.5;
+}
+.conn-note strong { color: var(--text-secondary); }
+
+.connect-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.big-connect-btn {
+  padding: 8px 22px; background: var(--ok);
+  border: none; border-radius: var(--r);
+  color: #000; font-family: var(--font); font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .07em;
+  cursor: pointer; transition: background 130ms;
+}
+.big-connect-btn:hover { background: oklch(62% .18 145); }
+.big-connect-btn:disabled { opacity: .4; cursor: default; }
+
+/* Camera button in topbar */
+.cam-mgr-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 10px;
+  background: none; border: 1px solid var(--border-mid);
+  border-radius: var(--r); color: var(--text-secondary);
+  font-size: 10px; font-family: var(--font); font-weight: 500;
+  cursor: pointer; transition: all 140ms ease-out; white-space: nowrap;
+}
+.cam-mgr-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.cam-mgr-btn .live-count {
+  font-size: 8px; font-weight: 700; padding: 1px 5px;
+  background: var(--ok-bg); color: var(--ok);
+  border-radius: 8px; margin-left: 2px;
+}
+
+/* Source label in tile */
+.src-badge {
+  position: absolute; bottom: 5px; right: 7px;
+  font-size: 7px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: 2px 5px; border-radius: 3px;
+  background: rgba(0,0,0,.6); color: rgba(255,255,255,.55);
+  pointer-events: none;
+}
+.src-badge.live { color: var(--ok); }
+
+/* ─── Expanded camera ────────────────────────────── */
+#expand-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.9);
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+#expand-overlay.show { display: flex; }
+#expand-canvas {
+  max-width: 88vw; max-height: 78vh;
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+}
+.expand-hdr {
+  display: flex; align-items: center; gap: 16px;
+}
+.expand-name { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.back-btn {
+  padding: 6px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-mid);
+  border-radius: var(--r);
+  color: var(--text-primary);
+  font-family: var(--font); font-size: 11px; font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.back-btn:hover { background: var(--bg-elevated); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Topbar ───────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <!-- RSGx logo — recreated as inline SVG from brand reference -->
+      <svg class="brand-logo" viewBox="0 0 320 148" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="RSGx">
+        <!-- R -->
+        <text x="0" y="102" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="108" fill="#FFFFFF" letter-spacing="-2">RSG</text>
+        <!-- x in brand red -->
+        <text x="225" y="102" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="108" fill="#CC1B1B">x</text>
+        <!-- Double diagonal rule in brand red -->
+        <rect x="0" y="114" width="296" height="8" rx="1" fill="#CC1B1B"/>
+        <rect x="14" y="126" width="296" height="5" rx="1" fill="#CC1B1B"/>
+      </svg>
+      <div class="brand-rule"></div>
+      <span class="platform-name">PPE AI Safety Monitor</span>
+    </div>
+
+    <div class="topbar-gap"></div>
+
+    <div class="site-block">
+      <div class="site-key">Active Site</div>
+      <div class="site-val" id="site-name">Southbank Civil — Zone 4</div>
+    </div>
+
+    <div class="clock" id="clock">00:00:00</div>
+
+    <button class="mute-btn" id="mute-btn" onclick="toggleMute()">
+      <span id="mute-icon">🔊</span>
+      <span id="mute-label">Audio On</span>
+    </button>
+
+    <!-- Camera manager button -->
+    <button class="cam-mgr-btn" onclick="openCamManager()">
+      <span>📷</span>
+      <span>Cameras</span>
+      <span class="live-count" id="live-count" style="display:none">0</span>
+    </button>
+
+    <!-- Audio output device selector -->
+    <div class="dev-wrap" id="dev-wrap">
+      <button class="mute-btn" id="dev-btn" onclick="toggleDevMenu(event)" title="Select audio output device">
+        <span>🔈</span>
+        <span id="dev-label">Default Speaker</span>
+      </button>
+      <div class="dev-menu" id="dev-menu" style="display:none">
+        <div class="dev-menu-head">Audio Output</div>
+        <div id="dev-list"><div class="dev-item active" data-sink="">Default System Speaker</div></div>
+      </div>
+    </div>
+
+    <div class="live-pill">
+      <span class="live-dot"></span>
+      LIVE
+    </div>
+  </header>
+
+  <!-- ── Stats bar ─────────────────────────────────── -->
+  <div class="statsbar">
+    <div class="stat">
+      <div class="stat-col">
+        <span class="stat-key">Workers Detected</span>
+        <span class="stat-num n" id="stat-workers">0</span>
+        <span class="stat-sub">across all feeds</span>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-col">
+        <span class="stat-key">Compliant</span>
+        <span class="stat-num g" id="stat-compliant">0</span>
+        <span class="stat-sub">with full PPE</span>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-col">
+        <span class="stat-key">Violations</span>
+        <span class="stat-num r" id="stat-violations">0</span>
+        <span class="stat-sub" id="stat-vio-sub">session total</span>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-col">
+        <span class="stat-key">Alerts Fired</span>
+        <span class="stat-num r" id="stat-alerts">0</span>
+        <span class="stat-sub">audio + screenshot</span>
+      </div>
+    </div>
+
+    <div class="stat-gap"></div>
+
+    <div class="rate-block">
+      <span class="rate-key">Compliance Rate</span>
+      <div class="rate-bar"><div class="rate-fill" id="rate-fill" style="width:100%"></div></div>
+      <span class="rate-pct" id="rate-pct">—</span>
+    </div>
+  </div>
+
+  <!-- ── Main content ──────────────────────────────── -->
+  <div class="content">
+
+    <!-- Camera sidebar -->
+    <aside class="cam-sidebar">
+      <div class="sidebar-head">Camera Feeds</div>
+      <div id="cam-list"></div>
+
+      <div class="sidebar-sep"></div>
+
+      <div class="sidebar-summary">
+        <div class="ss-row"><span class="ss-key">Active Feeds</span>   <span class="ss-val n" id="ss-active">4 / 4</span></div>
+        <div class="ss-row"><span class="ss-key">Live Violations</span> <span class="ss-val vio" id="ss-live-vio">0</span></div>
+        <div class="ss-row"><span class="ss-key">Session Start</span>  <span class="ss-val n" id="ss-start">—</span></div>
+      </div>
+    </aside>
+
+    <!-- Camera grid -->
+    <main class="cam-grid" id="cam-grid"></main>
+
+    <!-- Violations / log panel -->
+    <aside class="right-panel">
+      <div class="panel-hdr">
+        <span class="panel-title">Incident Log</span>
+        <span class="panel-cnt" id="panel-cnt">0</span>
+      </div>
+
+      <div class="vio-list" id="vio-list">
+        <div class="empty-panel" id="empty-log">
+          <div class="empty-icon">✓</div>
+          <div class="empty-txt">No violations this session</div>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <div class="pf-title">PPE Breakdown — Violations</div>
+        <div id="ppe-breakdown"></div>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<!-- ═══════════════ CAMERA MANAGER MODAL ══════════════ -->
+<div id="cam-mgr-overlay">
+  <div class="mgr-header">
+    <span class="mgr-title">Camera Management</span>
+    <span class="mgr-sub">— up to 4 feeds · Webcam · Wi-Fi (MJPEG/RTSP) · Bluetooth</span>
+    <button class="mgr-close" onclick="closeCamManager()">✕ Close</button>
+  </div>
+
+  <!-- 4 slot cards -->
+  <div class="mgr-body" id="mgr-body"></div>
+
+  <!-- Connection drawer (shown when a slot is selected) -->
+  <div class="conn-drawer hidden" id="conn-drawer">
+    <div class="drawer-title" id="drawer-title">Configure: —</div>
+    <div class="conn-tabs">
+      <button class="conn-tab active" onclick="switchTab('webcam')">📷 Webcam</button>
+      <button class="conn-tab" onclick="switchTab('wifi')">📡 Wi-Fi Stream</button>
+      <button class="conn-tab" onclick="switchTab('bluetooth')">🔵 Bluetooth</button>
+    </div>
+
+    <!-- Webcam tab -->
+    <div class="tab-panel active" id="tab-webcam">
+      <div class="device-list" id="webcam-device-list">
+        <div style="font-size:10px;color:var(--text-tertiary)">Scanning for video devices…</div>
+      </div>
+      <div class="connect-row">
+        <button class="big-connect-btn" id="webcam-connect-btn" onclick="connectWebcam()" disabled>Connect Webcam</button>
+        <span id="webcam-err" style="font-size:10px;color:var(--vio)"></span>
+      </div>
+    </div>
+
+    <!-- Wi-Fi / MJPEG tab -->
+    <div class="tab-panel" id="tab-wifi">
+      <div style="font-size:10px;color:var(--text-secondary);margin-bottom:10px">
+        Enter the camera stream URL. MJPEG HTTP streams work directly in the browser.
+        RTSP streams require the Python backend to proxy them.
+      </div>
+      <div class="url-row">
+        <input class="cam-url-input" id="wifi-url-input" type="text"
+          placeholder="http://192.168.1.x/video.mjpeg  or  rtsp://user:pass@ip:554/stream" />
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
+        <button class="slot-btn secondary" style="flex:none;padding:5px 10px;font-size:9px"
+          onclick="prefillUrl('http://192.168.1.1/video.mjpeg')">MJPEG preset</button>
+        <button class="slot-btn secondary" style="flex:none;padding:5px 10px;font-size:9px"
+          onclick="prefillUrl('http://10.5.5.9:8080/video.mjpeg')">GoPro Wi-Fi</button>
+        <button class="slot-btn secondary" style="flex:none;padding:5px 10px;font-size:9px"
+          onclick="prefillUrl('http://192.168.42.1:80/video.mjpeg')">Insta360</button>
+      </div>
+      <div class="connect-row">
+        <button class="big-connect-btn" onclick="connectMJPEG()">Connect Stream</button>
+        <span id="wifi-err" style="font-size:10px;color:var(--vio)"></span>
+      </div>
+      <div class="conn-note" style="margin-top:10px">
+        <strong>RTSP note:</strong> RTSP streams can't run directly in a browser.
+        Use <code style="font-family:monospace;font-size:9px">python main.py --source rtsp://... --camera-name "Zone A"</code>
+        to stream via the Python backend instead.
+      </div>
+    </div>
+
+    <!-- Bluetooth tab -->
+    <div class="tab-panel" id="tab-bluetooth">
+      <div class="bt-scan-row">
+        <button class="scan-btn" id="bt-scan-btn" onclick="scanBluetooth()">
+          <span id="bt-scan-icon">🔵</span> Scan for Devices
+        </button>
+        <span class="bt-hint" id="bt-hint">Requires Chrome / Edge with Web Bluetooth enabled.</span>
+      </div>
+      <div class="bt-device-list" id="bt-device-list"></div>
+      <div id="bt-post-pair" style="display:none">
+        <div style="font-size:10px;color:var(--ok);margin-bottom:8px">
+          ✓ Bluetooth paired — now enter the camera's Wi-Fi stream URL to receive video:
+        </div>
+        <div class="url-row">
+          <input class="cam-url-input" id="bt-stream-url" type="text"
+            placeholder="http://camera-ip/video.mjpeg" />
+        </div>
+        <div class="connect-row">
+          <button class="big-connect-btn" onclick="connectBTStream()">Connect Video Stream</button>
+          <span id="bt-err" style="font-size:10px;color:var(--vio)"></span>
+        </div>
+      </div>
+      <div class="conn-note" style="margin-top:8px">
+        <strong>Supported cameras:</strong> GoPro Hero 9/10/11/12, Insta360, DJI Action, Reolink, and
+        any Bluetooth Low Energy camera that exposes video over Wi-Fi after pairing.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Expanded camera overlay -->
+<div id="expand-overlay">
+  <div class="expand-hdr">
+    <button class="back-btn" onclick="closeExpand()">← Back</button>
+    <span class="expand-name" id="expand-title">—</span>
+  </div>
+  <canvas id="expand-canvas"></canvas>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   RSGx PPE AI Safety Monitor — Live Simulation Engine
+   ═══════════════════════════════════════════════════ */
+
+// ── Config ──────────────────────────────────────────
+const CAMERAS = [
+  { id: 'zone-a', name: 'Zone A',  sub: 'Main Entry',    workers: 3, offlineChance: 0.00 },
+  { id: 'zone-b', name: 'Zone B',  sub: 'Scaffold Level', workers: 4, offlineChance: 0.00 },
+  { id: 'zone-c', name: 'Zone C',  sub: 'Laydown Area',   workers: 2, offlineChance: 0.00 },
+  { id: 'zone-d', name: 'Zone D',  sub: 'Tower Crane',    workers: 3, offlineChance: 0.04 },
+];
+
+const PPE_ITEMS = ['Hard Hat', 'Hi-Vis Vest', 'Safety Boots', 'Long Pants'];
+
+// ── State ────────────────────────────────────────────
+let muted = false;
+let sessionViolations = 0;
+let sessionAlerts = 0;
+let sessionStart = new Date();
+let expandedCam = null;
+let expandAnimFrame = null;
+
+// Per-PPE violation counts
+let ppeVioCount = { 'Hard Hat': 0, 'Hi-Vis Vest': 0, 'Safety Boots': 0, 'Long Pants': 0 };
+
+// Violation log entries
+let logEntries = [];
+
+// Per-camera live state
+let camState = {};
+
+// ── Colours (matching CSS vars resolved at runtime) ──
+const C = {
+  ok:      '#3db87a',
+  okDim:   'rgba(61,184,122,.18)',
+  vio:     '#e0402a',
+  vioDim:  'rgba(224,64,42,.18)',
+  warn:    '#e8a83a',
+  warnDim: 'rgba(232,168,58,.18)',
+  white:   '#eef0f4',
+  mid:     '#6c7590',
+  dark:    '#1b2133',
+  darker:  '#111620',
+  border:  '#2a3148',
+};
+
+// ── Clock ─────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-AU', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Session start
+document.getElementById('ss-start').textContent =
+  sessionStart.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+// ── Mute ──────────────────────────────────────────────
+function toggleMute() {
+  muted = !muted;
+  const btn = document.getElementById('mute-btn');
+  document.getElementById('mute-icon').textContent  = muted ? '🔇' : '🔊';
+  document.getElementById('mute-label').textContent = muted ? 'Muted'   : 'Audio On';
+  btn.classList.toggle('muted', muted);
+}
+
+// ── Audio device selector ─────────────────────────────
+let selectedSinkId = '';   // '' = system default
+
+async function initDeviceList() {
+  try {
+    // Request permission by briefly creating a dummy AudioContext
+    await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {});
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const outputs = devices.filter(d => d.kind === 'audiooutput');
+    if (!outputs.length) return;
+
+    const list = document.getElementById('dev-list');
+    list.innerHTML = '';
+    outputs.forEach(dev => {
+      const item = document.createElement('div');
+      item.className = 'dev-item' + (dev.deviceId === selectedSinkId ? ' active' : '');
+      item.dataset.sink = dev.deviceId;
+      item.textContent = dev.label || 'Speaker ' + (list.children.length + 1);
+      item.onclick = () => selectDevice(dev.deviceId, dev.label || 'Speaker');
+      list.appendChild(item);
+    });
+  } catch(e) {}
+}
+
+function selectDevice(sinkId, label) {
+  selectedSinkId = sinkId;
+  document.getElementById('dev-label').textContent =
+    label.length > 22 ? label.slice(0, 20) + '…' : label;
+  // Re-create audioCtx next alarm so sinkId takes effect
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+  // Update active markers
+  document.querySelectorAll('#dev-list .dev-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.sink === sinkId);
+  });
+  toggleDevMenu(null);
+}
+
+function toggleDevMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('dev-menu');
+  const isOpen = menu.style.display !== 'none';
+  menu.style.display = isOpen ? 'none' : 'block';
+  if (!isOpen) initDeviceList();
+}
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('dev-wrap').contains(e.target)) {
+    document.getElementById('dev-menu').style.display = 'none';
+  }
+});
+
+// ── Audio alarm: klaxon + voice announcement ──────────
+let audioCtx = null;
+
+async function playAlarm(camName = '', missingItems = []) {
+  if (muted) return;
+
+  // 1. Klaxon beep (Web Audio API)
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      // Apply output device routing where supported (Chrome 110+)
+      if (selectedSinkId && typeof audioCtx.setSinkId === 'function') {
+        await audioCtx.setSinkId(selectedSinkId).catch(() => {});
+      }
+    }
+    const freqs = [1100, 880, 1100, 880];
+    let t = audioCtx.currentTime;
+    freqs.forEach(f => {
+      const osc  = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = f; osc.type = 'sawtooth';
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.14);
+      gain.gain.linearRampToValueAtTime(0,    t + 0.18);
+      osc.start(t); osc.stop(t + 0.19);
+      t += 0.22;
+    });
+  } catch(e) {}
+
+  // 2. Voice announcement (Web Speech API) — fires after beep finishes (~1 s)
+  if ('speechSynthesis' in window && camName) {
+    setTimeout(() => {
+      if (muted) return;
+      window.speechSynthesis.cancel(); // clear any queued speech
+      const missing = missingItems.length
+        ? missingItems.join(', ')
+        : 'PPE item';
+      const msg = new SpeechSynthesisUtterance(
+        `PPE violation. ${camName}. No ${missing}.`
+      );
+      msg.rate   = 1.1;
+      msg.pitch  = 1.0;
+      msg.volume = 1.0;
+      // Prefer a clear English voice if available
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v =>
+        /en[-_](AU|GB|US)/i.test(v.lang) && !v.name.toLowerCase().includes('compact')
+      ) || voices.find(v => v.lang.startsWith('en'));
+      if (preferred) msg.voice = preferred;
+      window.speechSynthesis.speak(msg);
+    }, 950);
+  }
+}
+
+// ── Worker simulation per camera ─────────────────────
+function initCamState(cam) {
+  const workers = [];
+  for (let i = 0; i < cam.workers; i++) {
+    workers.push({
+      x: 0.15 + Math.random() * 0.70,
+      y: 0.35 + Math.random() * 0.45,
+      w: 0.10 + Math.random() * 0.06,
+      vx: (Math.random() - 0.5) * 0.0008,
+      vy: (Math.random() - 0.5) * 0.0005,
+      ppe: Object.fromEntries(PPE_ITEMS.map(p => [p, true])),
+      vioTimer: Math.random() * 300,
+      id: i,
+      conf: 0.82 + Math.random() * 0.15,
+    });
+  }
+  camState[cam.id] = {
+    workers,
+    status: 'ok',
+    vioCount: 0,
+    lastAlert: 0,
+    offline: Math.random() < cam.offlineChance,
+    fps: 24 + Math.random() * 4,
+    fpsTimer: 0,
+  };
+}
+
+CAMERAS.forEach(initCamState);
+
+// ── Canvas setup ──────────────────────────────────────
+const canvases = {}; // id → {canvas, ctx, cam}
+
+function buildUI() {
+  // Sidebar
+  const list = document.getElementById('cam-list');
+  CAMERAS.forEach((cam, i) => {
+    const row = document.createElement('div');
+    row.className = 'cam-row' + (i === 0 ? ' active' : '');
+    row.id = `sidebar-${cam.id}`;
+    row.onclick = () => expandCam(cam.id);
+    row.innerHTML = `
+      <span class="cstatus ok" id="cstatus-${cam.id}"></span>
+      <div class="cam-info">
+        <div class="cam-name">${cam.name}</div>
+        <div class="cam-sub">${cam.sub}</div>
+      </div>
+      <span class="cam-badge zero" id="cbadge-${cam.id}">0</span>`;
+    list.appendChild(row);
+  });
+
+  // Camera grid
+  const grid = document.getElementById('cam-grid');
+  CAMERAS.forEach(cam => {
+    const tile = document.createElement('div');
+    tile.className = 'cam-tile';
+    tile.id = `tile-${cam.id}`;
+    tile.onclick = () => expandCam(cam.id);
+
+    const canvas = document.createElement('canvas');
+    canvas.id = `canvas-${cam.id}`;
+    tile.appendChild(canvas);
+
+    tile.innerHTML += `
+      <div class="cam-hud-top">
+        <span class="hud-name">${cam.name} — ${cam.sub}</span>
+        <span class="hud-badge ok" id="hud-badge-${cam.id}">COMPLIANT</span>
+      </div>
+      <div class="cam-hud-bot">
+        <span class="hud-ts" id="hud-ts-${cam.id}">—</span>
+        <span class="hud-fps" id="hud-fps-${cam.id}">24.0 fps</span>
+      </div>`;
+
+    grid.appendChild(tile);
+    canvases[cam.id] = { canvas, ctx: canvas.getContext('2d'), cam };
+  });
+
+  // PPE breakdown
+  buildPPEBreakdown();
+}
+
+function buildPPEBreakdown() {
+  const el = document.getElementById('ppe-breakdown');
+  el.innerHTML = PPE_ITEMS.map(item => `
+    <div class="pf-row">
+      <span class="pf-name">${item}</span>
+      <div class="pf-bar"><div class="pf-fill bad" id="pf-${item.replace(' ','')}" style="width:0%"></div></div>
+      <span class="pf-num bad" id="pfn-${item.replace(' ','')}">0</span>
+    </div>`).join('');
+}
+
+// ── Draw one camera frame ─────────────────────────────
+function drawCamera(id, canvas, ctx, cam, state, ts) {
+  const W = canvas.width;
+  const H = canvas.height;
+  if (!W || !H) return;
+
+  if (state.offline) {
+    ctx.fillStyle = C.darker;
+    ctx.fillRect(0, 0, W, H);
+    // No-signal text (drawn in canvas since tile has no-signal HTML for offline only)
+    ctx.fillStyle = C.mid;
+    ctx.font = `bold 12px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('NO SIGNAL', W/2, H/2);
+    ctx.font = `10px Inter, sans-serif`;
+    ctx.fillStyle = '#3a4258';
+    ctx.fillText(cam.name + ' — ' + cam.sub, W/2, H/2 + 20);
+    return;
+  }
+
+  // Background — dark construction site scene
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, '#0e131c');
+  bgGrad.addColorStop(1, '#1a2030');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Ground line
+  ctx.strokeStyle = '#2a3248';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.82);
+  ctx.lineTo(W, H * 0.82);
+  ctx.stroke();
+
+  // Subtle grid lines (site floor)
+  ctx.strokeStyle = 'rgba(42,50,72,.4)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += W/8) {
+    ctx.beginPath(); ctx.moveTo(x, H * 0.82); ctx.lineTo(x + W * 0.05, H); ctx.stroke();
+  }
+
+  // Infrastructure shapes (scaffolding silhouette)
+  ctx.fillStyle = '#161d2b';
+  ctx.fillRect(W * 0.72, 0, 4, H * 0.82);
+  ctx.fillRect(W * 0.82, 0, 4, H * 0.82);
+  // crossbars
+  for (let y = H*0.1; y < H*0.82; y += H*0.12) {
+    ctx.fillRect(W*0.72, y, W*0.14, 2);
+  }
+
+  // Draw each worker
+  state.workers.forEach(w => {
+    const bx = w.x * W;
+    const by = w.y * H;
+    const bw = w.w * W;
+    const bh = bw * 2.4;
+
+    // Worker silhouette
+    ctx.fillStyle = '#2e3a52';
+    ctx.fillRect(bx - bw/2, by - bh, bw, bh);
+    // Head
+    ctx.beginPath();
+    ctx.arc(bx, by - bh - bw*0.45, bw*0.35, 0, Math.PI*2);
+    ctx.fillStyle = '#2e3a52';
+    ctx.fill();
+
+    // Determine overall status for this worker
+    const missing = PPE_ITEMS.filter(p => !w.ppe[p]);
+    const isVio  = missing.length > 0;
+
+    // Detection bounding box
+    const pad = 4;
+    const rx = bx - bw/2 - pad;
+    const ry = by - bh - bw*0.9 - pad;
+    const rw = bw + pad*2;
+    const rh = bh + bw*0.9 + pad*2;
+
+    ctx.strokeStyle = isVio ? C.vio : C.ok;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    // Corner ticks
+    const tk = 6;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = isVio ? C.vio : C.ok;
+    [[rx,ry,1,1],[rx+rw,ry,-1,1],[rx,ry+rh,1,-1],[rx+rw,ry+rh,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+      ctx.beginPath(); ctx.moveTo(cx+dx*tk,cy); ctx.lineTo(cx,cy); ctx.lineTo(cx,cy+dy*tk); ctx.stroke();
+    });
+
+    // Label background + text
+    const label = isVio ? `⚠ Missing: ${missing.join(', ')}` : '✓ PPE OK';
+    ctx.font = `bold 9px Inter, sans-serif`;
+    const tw = ctx.measureText(label).width;
+    const lx = Math.min(rx, W - tw - 10);
+    const ly = ry - 18;
+
+    ctx.fillStyle = isVio ? C.vio : C.ok;
+    ctx.fillRect(lx, ly, tw + 10, 14);
+    ctx.fillStyle = isVio ? '#fff' : '#000';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, lx + 5, ly + 10);
+
+    // Confidence
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.font = `8px Inter, sans-serif`;
+    ctx.fillText(`${(w.conf * 100).toFixed(0)}%`, rx + 2, ry + rh - 3);
+  });
+
+  // Timestamp overlay (bottom-left via HUD element — already in DOM)
+}
+
+// ── Simulation tick ───────────────────────────────────
+let tickCount = 0;
+const ALERT_COOLDOWN = 8000; // ms between alerts per camera
+
+function tick() {
+  tickCount++;
+  const now = Date.now();
+  const tsStr = new Date().toLocaleTimeString('en-AU', { hour12: false });
+
+  let totalWorkers = 0;
+  let totalCompliant = 0;
+  let camVioActive = 0;
+
+  CAMERAS.forEach(cam => {
+    const state = camState[cam.id];
+    const { canvas, ctx } = canvases[cam.id];
+
+    // Resize canvas to tile size
+    const tile = document.getElementById(`tile-${cam.id}`);
+    if (tile) {
+      const rect = tile.getBoundingClientRect();
+      if (canvas.width !== rect.width || canvas.height !== rect.height) {
+        canvas.width  = Math.round(rect.width);
+        canvas.height = Math.round(rect.height);
+      }
+    }
+
+    // Simulate occasional offline toggle for zone-d
+    if (Math.random() < 0.0005) state.offline = !state.offline;
+
+    if (!state.offline) {
+      // Move workers
+      state.workers.forEach(w => {
+        w.x += w.vx; w.y += w.vy;
+        if (w.x < 0.08 || w.x > 0.92) w.vx *= -1;
+        if (w.y < 0.35 || w.y > 0.88) w.vy *= -1;
+
+        // PPE state transitions
+        w.vioTimer--;
+        if (w.vioTimer <= 0) {
+          const triggerVio = Math.random() < 0.18;
+          if (triggerVio) {
+            // Pick a random PPE to remove
+            const idx = Math.floor(Math.random() * PPE_ITEMS.length);
+            w.ppe[PPE_ITEMS[idx]] = false;
+            w.vioTimer = 60 + Math.random() * 120;
+          } else {
+            // Restore all PPE
+            PPE_ITEMS.forEach(p => w.ppe[p] = true);
+            w.vioTimer = 120 + Math.random() * 200;
+          }
+        }
+      });
+
+      // Count worker states
+      const vioWorkers = state.workers.filter(w => PPE_ITEMS.some(p => !w.ppe[p]));
+      totalWorkers   += state.workers.length;
+      totalCompliant += state.workers.length - vioWorkers.length;
+
+      // Determine camera-level status
+      const prevStatus = state.status;
+      state.status = vioWorkers.length > 0 ? 'vio' : 'ok';
+
+      // Fire alert + log entry on new violation
+      if (state.status === 'vio' && (now - state.lastAlert) > ALERT_COOLDOWN) {
+        state.lastAlert = now;
+        state.vioCount++;
+        sessionViolations++;
+
+        const missingAll = [...new Set(
+          vioWorkers.flatMap(w => PPE_ITEMS.filter(p => !w.ppe[p]))
+        )];
+        missingAll.forEach(p => ppeVioCount[p]++);
+
+        addLogEntry(tsStr, cam.name, missingAll);
+        if (!muted) playAlarm(cam.name, missingAll);
+        sessionAlerts++;
+      }
+
+      if (state.status === 'vio') camVioActive++;
+    } else {
+      state.status = 'off';
+    }
+
+    // Draw
+    drawCamera(cam.id, canvas, ctx, cam, state, tsStr);
+
+    // Update HUD elements
+    const hudBadge  = document.getElementById(`hud-badge-${cam.id}`);
+    const hudTs     = document.getElementById(`hud-ts-${cam.id}`);
+    const hudFps    = document.getElementById(`hud-fps-${cam.id}`);
+    const cstatus   = document.getElementById(`cstatus-${cam.id}`);
+    const cbadge    = document.getElementById(`cbadge-${cam.id}`);
+    const tile      = document.getElementById(`tile-${cam.id}`);
+
+    const s = state.offline ? 'off' : state.status;
+    const labels = { ok: 'COMPLIANT', vio: 'VIOLATION', warn: 'WARNING', off: 'OFFLINE' };
+
+    if (hudBadge) { hudBadge.className = `hud-badge ${s}`; hudBadge.textContent = labels[s]; }
+    if (hudTs)    hudTs.textContent = tsStr;
+    if (hudFps)   hudFps.textContent = state.fps.toFixed(1) + ' fps';
+    if (cstatus)  cstatus.className = `cstatus ${s}`;
+
+    if (cbadge) {
+      cbadge.textContent = state.vioCount;
+      cbadge.className   = `cam-badge ${state.vioCount === 0 ? 'zero' : ''}`;
+    }
+
+    if (tile) {
+      tile.className = `cam-tile ${s === 'vio' ? 'vio-tile' : s === 'ok' ? 'ok-tile' : s === 'warn' ? 'warn-tile' : 'off-tile'}`;
+    }
+  });
+
+  // ── Update stats ──
+  document.getElementById('stat-workers').textContent   = totalWorkers;
+  document.getElementById('stat-compliant').textContent = totalCompliant;
+  document.getElementById('stat-violations').textContent = sessionViolations;
+  document.getElementById('stat-alerts').textContent    = sessionAlerts;
+  document.getElementById('ss-live-vio').textContent    = camVioActive;
+
+  const rate = totalWorkers > 0 ? Math.round(totalCompliant / totalWorkers * 100) : 100;
+  const rateEl   = document.getElementById('rate-pct');
+  const rateFill = document.getElementById('rate-fill');
+  rateEl.textContent = rate + '%';
+  rateEl.style.color = rate >= 90 ? C.ok : rate >= 70 ? C.warn : C.vio;
+  rateFill.style.width      = rate + '%';
+  rateFill.style.background = rate >= 90 ? C.ok : rate >= 70 ? C.warn : C.vio;
+
+  // PPE breakdown
+  const totalVio = Object.values(ppeVioCount).reduce((a,b) => a+b, 0);
+  PPE_ITEMS.forEach(item => {
+    const key = item.replace(' ','');
+    const cnt = ppeVioCount[item];
+    const pct = totalVio > 0 ? (cnt / totalVio * 100) : 0;
+    const fill = document.getElementById(`pf-${key}`);
+    const num  = document.getElementById(`pfn-${key}`);
+    if (fill) fill.style.width = pct + '%';
+    if (num)  num.textContent  = cnt;
+  });
+
+  // Expanded camera sync
+  if (expandedCam) drawExpandedCam();
+
+  requestAnimationFrame(tick);
+}
+
+// ── Violation log ─────────────────────────────────────
+function addLogEntry(ts, camName, missing) {
+  logEntries.unshift({ ts, camName, missing, conf: (0.80 + Math.random()*0.17).toFixed(2) });
+  if (logEntries.length > 60) logEntries.pop();
+  renderLog();
+}
+
+function renderLog() {
+  const list = document.getElementById('vio-list');
+  const empty = document.getElementById('empty-log');
+
+  if (logEntries.length === 0) {
+    if (!empty) list.innerHTML = `<div class="empty-panel" id="empty-log"><div class="empty-icon">✓</div><div class="empty-txt">No violations this session</div></div>`;
+    return;
+  }
+
+  if (empty) empty.remove();
+
+  // Render top 30 entries
+  const frag = document.createDocumentFragment();
+  logEntries.slice(0, 30).forEach(e => {
+    const div = document.createElement('div');
+    div.className = 'vio-entry';
+    div.innerHTML = `
+      <div class="vio-entry-hdr">
+        <span class="vio-ts">${e.ts}</span>
+        <span class="vio-cam">${e.camName}</span>
+      </div>
+      <div class="vio-tags">${e.missing.map(m=>`<span class="vio-tag">No ${m}</span>`).join('')}</div>
+      <div class="vio-conf">Confidence: ${(e.conf*100).toFixed(0)}%</div>`;
+    frag.appendChild(div);
+  });
+
+  // Only replace if count changed (avoid thrash)
+  if (list.children.length !== Math.min(logEntries.length, 30)) {
+    list.innerHTML = '';
+    list.appendChild(frag);
+  } else {
+    // Insert new entry at top
+    const newEl = frag.firstChild;
+    if (newEl && (!list.firstChild || list.firstChild.querySelector('.vio-ts')?.textContent !== logEntries[0].ts)) {
+      list.insertBefore(newEl, list.firstChild);
+      if (list.children.length > 30) list.removeChild(list.lastChild);
+    }
+  }
+
+  document.getElementById('panel-cnt').textContent = sessionViolations;
+}
+
+// ── Expand / collapse camera ──────────────────────────
+function expandCam(id) {
+  expandedCam = id;
+  const cam = CAMERAS.find(c => c.id === id);
+  document.getElementById('expand-title').textContent = `${cam.name} — ${cam.sub}`;
+  document.getElementById('expand-overlay').classList.add('show');
+
+  // Highlight sidebar row
+  document.querySelectorAll('.cam-row').forEach(r => r.classList.remove('active'));
+  document.getElementById(`sidebar-${id}`)?.classList.add('active');
+}
+
+function closeExpand() {
+  expandedCam = null;
+  document.getElementById('expand-overlay').classList.remove('show');
+}
+
+function drawExpandedCam() {
+  const ec = document.getElementById('expand-canvas');
+  const ecs = ec.getContext('2d');
+  const state = camState[expandedCam];
+  const cam = CAMERAS.find(c => c.id === expandedCam);
+  if (!state || !cam) return;
+
+  if (ec.width !== 1280 || ec.height !== 720) {
+    ec.width = 1280; ec.height = 720;
+  }
+  drawCamera(expandedCam, ec, ecs, cam, state, new Date().toLocaleTimeString('en-AU',{hour12:false}));
+}
+
+// Close expand on ESC
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('cam-mgr-overlay').classList.contains('show')) closeCamManager();
+    else closeExpand();
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+//  CAMERA CONNECTION MANAGER
+// ═══════════════════════════════════════════════════════
+
+// Per-camera connection state
+const camConnections = {};
+CAMERAS.forEach(cam => {
+  camConnections[cam.id] = {
+    type: null,          // 'webcam' | 'mjpeg' | 'bluetooth' | null
+    status: 'simulation',// 'simulation'|'connecting'|'connected'|'error'
+    stream: null,        // MediaStream
+    videoEl: null,       // <video> or <img> element
+    label: 'Simulation', // human label
+    url: '',             // stream URL
+    btDevice: null,      // BluetoothDevice
+    errorMsg: '',
+  };
+});
+
+let activeMgrSlot = null; // which slot is being configured
+let selectedWebcamId = null;
+let pairedBtDevice = null;
+
+// ── Open / close manager ─────────────────────────────
+function openCamManager() {
+  buildMgrSlots();
+  document.getElementById('cam-mgr-overlay').classList.add('show');
+  // Enumerate webcam devices now so list is ready
+  enumerateVideoDevices();
+}
+
+function closeCamManager() {
+  document.getElementById('cam-mgr-overlay').classList.remove('show');
+  document.getElementById('conn-drawer').classList.add('hidden');
+  activeMgrSlot = null;
+}
+
+// ── Build 4 slot cards ───────────────────────────────
+function buildMgrSlots() {
+  const body = document.getElementById('mgr-body');
+  body.innerHTML = '';
+  CAMERAS.forEach(cam => {
+    const conn = camConnections[cam.id];
+    const card = document.createElement('div');
+    card.id = 'slot-card-' + cam.id;
+    card.className = 'slot-card' +
+      (conn.status === 'connected' ? ' connected' : '') +
+      (conn.status === 'error' ? ' error-state' : '') +
+      (activeMgrSlot === cam.id ? ' selected' : '');
+
+    const statusMap = {
+      simulation: '<span class="conn-status sim"><span class="conn-dot"></span>Simulation</span>',
+      connecting:  '<span class="conn-status connecting"><span class="conn-dot pulse"></span>Connecting</span>',
+      connected:   '<span class="conn-status live"><span class="conn-dot"></span>Live</span>',
+      error:       '<span class="conn-status err"><span class="conn-dot"></span>Error</span>',
+    };
+
+    const metaCls = conn.status === 'connected' ? 'ok-txt' : conn.status === 'error' ? 'err-txt' : '';
+    const metaTxt = conn.status === 'connected' ? conn.label
+                  : conn.status === 'error'     ? conn.errorMsg
+                  : conn.status === 'connecting' ? 'Establishing stream…'
+                  : 'No physical camera connected — running simulation';
+
+    card.innerHTML = `
+      <div class="slot-hdr">
+        <span class="slot-num">Slot ${CAMERAS.indexOf(cam)+1}</span>
+        ${statusMap[conn.status] || statusMap.simulation}
+      </div>
+      <input class="slot-name-input" id="sni-${cam.id}" value="${cam.name}" placeholder="Zone name"
+        onchange="updateCamName('${cam.id}', this.value)">
+      <div class="slot-meta ${metaCls}" id="slot-meta-${cam.id}">${metaTxt}</div>
+      <div class="slot-actions">
+        ${conn.status === 'connected'
+          ? `<button class="slot-btn danger" onclick="disconnectCamera('${cam.id}')">Disconnect</button>`
+          : `<button class="slot-btn primary" onclick="selectSlot('${cam.id}')">Configure</button>`}
+        ${conn.status === 'simulation'
+          ? '' : `<button class="slot-btn secondary" onclick="selectSlot('${cam.id}')">Change</button>`}
+      </div>`;
+    body.appendChild(card);
+  });
+}
+
+function updateCamName(id, val) {
+  const cam = CAMERAS.find(c => c.id === id);
+  if (cam) cam.name = val;
+}
+
+// ── Select a slot to configure ───────────────────────
+function selectSlot(id) {
+  activeMgrSlot = id;
+  const cam = CAMERAS.find(c => c.id === id);
+  document.getElementById('drawer-title').textContent = `Configure: ${cam.name}`;
+  document.getElementById('conn-drawer').classList.remove('hidden');
+  // Reset UI
+  switchTab('webcam');
+  buildMgrSlots(); // refresh selected state
+}
+
+// ── Tab switching ────────────────────────────────────
+function switchTab(name) {
+  ['webcam','wifi','bluetooth'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    document.querySelectorAll('.conn-tab').forEach((btn, i) => {
+      const tabs = ['webcam','wifi','bluetooth'];
+      btn.classList.toggle('active', tabs[i] === name);
+    });
+  });
+  if (name === 'webcam') enumerateVideoDevices();
+}
+
+// ── Webcam: enumerate devices ────────────────────────
+async function enumerateVideoDevices() {
+  const list = document.getElementById('webcam-device-list');
+  selectedWebcamId = null;
+  document.getElementById('webcam-connect-btn').disabled = true;
+
+  try {
+    // Request permission first so labels are populated
+    const tempStream = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null);
+    if (tempStream) tempStream.getTracks().forEach(t => t.stop());
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+    if (!videoDevices.length) {
+      list.innerHTML = '<div style="font-size:10px;color:var(--vio)">No video devices found.</div>';
+      return;
+    }
+
+    list.innerHTML = '';
+    videoDevices.forEach((dev, i) => {
+      const item = document.createElement('div');
+      item.className = 'device-item';
+      item.innerHTML = `
+        <span class="device-icon">📷</span>
+        <div class="device-info">
+          <div class="device-name">${dev.label || 'Camera ' + (i+1)}</div>
+          <div class="device-id">${dev.deviceId.slice(0,16)}…</div>
+        </div>
+        <span class="device-check">✓</span>`;
+      item.onclick = () => {
+        document.querySelectorAll('.device-item').forEach(el => el.classList.remove('selected'));
+        item.classList.add('selected');
+        selectedWebcamId = dev.deviceId;
+        document.getElementById('webcam-connect-btn').disabled = false;
+      };
+      list.appendChild(item);
+    });
+  } catch(e) {
+    list.innerHTML = `<div style="font-size:10px;color:var(--vio)">Camera access denied: ${e.message}</div>`;
+  }
+}
+
+// ── Connect webcam ───────────────────────────────────
+async function connectWebcam() {
+  if (!activeMgrSlot) return;
+  const conn = camConnections[activeMgrSlot];
+  const errEl = document.getElementById('webcam-err');
+  errEl.textContent = '';
+
+  const constraints = { video: selectedWebcamId ? { deviceId: { exact: selectedWebcamId } } : true };
+
+  conn.status = 'connecting'; buildMgrSlots();
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    const video = document.createElement('video');
+    video.srcObject = stream;
+    video.autoplay = true; video.muted = true; video.playsInline = true;
+    await video.play().catch(() => {});
+
+    // Stop any existing stream
+    if (conn.stream) conn.stream.getTracks().forEach(t => t.stop());
+
+    conn.stream = stream;
+    conn.videoEl = video;
+    conn.type = 'webcam';
+    conn.status = 'connected';
+    const track = stream.getVideoTracks()[0];
+    conn.label = track ? track.label : 'Webcam';
+    conn.errorMsg = '';
+
+    setLiveCount();
+    buildMgrSlots();
+    updateSourceBadge(activeMgrSlot, 'WEBCAM');
+  } catch(e) {
+    conn.status = 'error';
+    conn.errorMsg = e.message;
+    errEl.textContent = e.message;
+    buildMgrSlots();
+  }
+}
+
+// ── Connect MJPEG stream ─────────────────────────────
+function connectMJPEG() {
+  if (!activeMgrSlot) return;
+  const url = document.getElementById('wifi-url-input').value.trim();
+  const errEl = document.getElementById('wifi-err');
+  errEl.textContent = '';
+
+  if (!url) { errEl.textContent = 'Enter a stream URL first.'; return; }
+  if (url.startsWith('rtsp://')) {
+    errEl.textContent = 'RTSP streams require the Python backend. Use python main.py --source "' + url + '"';
+    return;
+  }
+
+  const conn = camConnections[activeMgrSlot];
+  conn.status = 'connecting'; buildMgrSlots();
+
+  // Use an <img> element to display MJPEG
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+
+  img.onload = () => {
+    conn.videoEl = img;
+    conn.type = 'mjpeg';
+    conn.status = 'connected';
+    conn.url = url;
+    conn.label = 'Wi-Fi · ' + url.replace(/^https?:\/\//, '').split('/')[0];
+    conn.errorMsg = '';
+    setLiveCount();
+    buildMgrSlots();
+    updateSourceBadge(activeMgrSlot, 'WI-FI');
+    // Keep refreshing the img src for MJPEG
+    startMJPEGRefresh(activeMgrSlot, url);
+  };
+  img.onerror = () => {
+    conn.status = 'error';
+    conn.errorMsg = 'Cannot reach stream URL (check network/CORS).';
+    errEl.textContent = conn.errorMsg;
+    buildMgrSlots();
+  };
+}
+
+// MJPEG: some cameras serve proper multipart/x-mixed-replace, which works in <img>.
+// For cameras that serve a single JPEG snapshot, we poll every ~100ms.
+function startMJPEGRefresh(id, url) {
+  const conn = camConnections[id];
+  function refresh() {
+    if (conn.status !== 'connected' || conn.type !== 'mjpeg') return;
+    try {
+      const img = conn.videoEl;
+      // Append cache-buster only if it's a snapshot endpoint, not a real MJPEG stream
+      if (url.includes('?')) img.src = url + '&_t=' + Date.now();
+    } catch(e) {}
+    setTimeout(refresh, 120);
+  }
+  // Try to detect if it's a true MJPEG stream (don't refresh) or snapshot
+  // For simplicity start the refresh loop; it's harmless for true MJPEG
+  setTimeout(refresh, 5000);
+}
+
+function prefillUrl(url) {
+  document.getElementById('wifi-url-input').value = url;
+}
+
+// ── Bluetooth scan + pair ────────────────────────────
+async function scanBluetooth() {
+  const btn = document.getElementById('bt-scan-btn');
+  const hint = document.getElementById('bt-hint');
+  const list = document.getElementById('bt-device-list');
+  pairedBtDevice = null;
+  document.getElementById('bt-post-pair').style.display = 'none';
+
+  if (!navigator.bluetooth) {
+    hint.textContent = '✕ Web Bluetooth not supported. Use Chrome or Edge.';
+    hint.style.color = 'var(--vio)';
+    return;
+  }
+
+  btn.classList.add('scanning');
+  document.getElementById('bt-scan-icon').textContent = '⟳';
+  hint.textContent = 'Browser Bluetooth device picker opening…';
+
+  try {
+    // Request any camera-like BT device
+    // Accepts GoPro (BT "camera" class), action cams, and generic video devices
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        '0000fea6-0000-1000-8000-00805f9b34fb', // GoPro Camera Management
+        '0000ff50-0000-1000-8000-00805f9b34fb', // GoPro Wi-Fi Access Point
+        'battery_service',
+        'device_information',
+      ],
+    });
+
+    list.innerHTML = '';
+    const item = document.createElement('div');
+    item.className = 'bt-device-item';
+    item.innerHTML = `
+      <span style="font-size:18px">📷</span>
+      <div class="device-info">
+        <div class="device-name">${device.name || 'Bluetooth Camera'}</div>
+        <div class="device-id">${device.id ? device.id.slice(0,20)+'…' : 'BLE device'}</div>
+      </div>
+      <span class="bt-sig">Paired ✓</span>`;
+    list.appendChild(item);
+
+    pairedBtDevice = device;
+    hint.textContent = `Paired: ${device.name || 'Camera'}. Now connect to its video stream.`;
+    hint.style.color = 'var(--ok)';
+
+    // Pre-fill stream URL based on known camera IPs
+    const name = (device.name || '').toLowerCase();
+    let preUrl = '';
+    if (name.includes('gopro'))       preUrl = 'http://10.5.5.9:8080/video.mjpeg';
+    else if (name.includes('insta'))  preUrl = 'http://192.168.42.1:80/video.mjpeg';
+    else if (name.includes('dji'))    preUrl = 'http://192.168.2.1/mjpeg';
+    else if (name.includes('reolink'))preUrl = 'http://192.168.1.1/video.mjpeg';
+    document.getElementById('bt-stream-url').value = preUrl;
+    document.getElementById('bt-post-pair').style.display = 'block';
+
+  } catch(e) {
+    if (e.name === 'NotFoundError') {
+      hint.textContent = 'No device selected.';
+    } else {
+      hint.textContent = 'Error: ' + e.message;
+      hint.style.color = 'var(--vio)';
+    }
+  }
+  btn.classList.remove('scanning');
+  document.getElementById('bt-scan-icon').textContent = '🔵';
+}
+
+function connectBTStream() {
+  if (!activeMgrSlot) return;
+  const url = document.getElementById('bt-stream-url').value.trim();
+  const errEl = document.getElementById('bt-err');
+  errEl.textContent = '';
+  if (!url) { errEl.textContent = 'Enter stream URL.'; return; }
+
+  const conn = camConnections[activeMgrSlot];
+  conn.status = 'connecting'; buildMgrSlots();
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+  img.onload = () => {
+    conn.videoEl = img;
+    conn.type = 'bluetooth';
+    conn.status = 'connected';
+    conn.url = url;
+    conn.btDevice = pairedBtDevice;
+    const devName = pairedBtDevice ? pairedBtDevice.name : 'Bluetooth Camera';
+    conn.label = `BT · ${devName}`;
+    conn.errorMsg = '';
+    setLiveCount();
+    buildMgrSlots();
+    updateSourceBadge(activeMgrSlot, 'BT+WI-FI');
+    startMJPEGRefresh(activeMgrSlot, url);
+  };
+  img.onerror = () => {
+    conn.status = 'error';
+    conn.errorMsg = 'Cannot reach camera stream. Ensure device is on its Wi-Fi network.';
+    errEl.textContent = conn.errorMsg;
+    buildMgrSlots();
+  };
+}
+
+// ── Disconnect ───────────────────────────────────────
+function disconnectCamera(id) {
+  const conn = camConnections[id];
+  if (conn.stream) { conn.stream.getTracks().forEach(t => t.stop()); conn.stream = null; }
+  conn.videoEl = null; conn.type = null;
+  conn.status = 'simulation'; conn.label = 'Simulation'; conn.errorMsg = '';
+  conn.btDevice = null;
+  setLiveCount();
+  buildMgrSlots();
+  // Remove source badge from tile
+  const badge = document.querySelector('#tile-' + id + ' .src-badge');
+  if (badge) badge.remove();
+}
+
+// ── Source badge on tile ─────────────────────────────
+function updateSourceBadge(id, label) {
+  const tile = document.getElementById('tile-' + id);
+  if (!tile) return;
+  let badge = tile.querySelector('.src-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.className = 'src-badge live';
+    tile.appendChild(badge);
+  }
+  badge.textContent = label;
+}
+
+// ── Live count badge in topbar ───────────────────────
+function setLiveCount() {
+  const n = Object.values(camConnections).filter(c => c.status === 'connected').length;
+  const el = document.getElementById('live-count');
+  el.textContent = n;
+  el.style.display = n > 0 ? 'inline' : 'none';
+}
+
+// ── Modified drawCamera — uses real feed if connected ─
+const _origDrawCamera = drawCamera;
+drawCamera = function(id, canvas, ctx, cam, state, ts) {
+  const conn = camConnections[id];
+  const W = canvas.width, H = canvas.height;
+  if (!W || !H) return;
+
+  if (conn && conn.status === 'connected' && conn.videoEl) {
+    // Draw real video frame as background
+    try {
+      ctx.drawImage(conn.videoEl, 0, 0, W, H);
+    } catch(e) {
+      // Frame not ready yet — fall through to simulation
+      _origDrawCamera(id, canvas, ctx, cam, state, ts);
+      return;
+    }
+    // Draw ground line + scaffolding silhouette for context
+    ctx.strokeStyle = 'rgba(255,255,255,.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0,H*.82); ctx.lineTo(W,H*.82); ctx.stroke();
+  } else {
+    _origDrawCamera(id, canvas, ctx, cam, state, ts);
+    return;
+  }
+
+  // Overlay detection boxes on real video (same logic as simulation)
+  state.workers.forEach(w => {
+    const bx=w.x*W, by=w.y*H, bw=w.w*W, bh=bw*2.4;
+    const miss = PPE_ITEMS.filter(p => !w.ppe[p]), isV = miss.length > 0;
+    const pk=4, rx=bx-bw/2-pk, ry=by-bh-bw*.9-pk, rw=bw+pk*2, rh=bh+bw*.9+pk*2;
+    ctx.strokeStyle = isV ? C.vio : C.ok; ctx.lineWidth = 1.5;
+    ctx.strokeRect(rx,ry,rw,rh);
+    const tk=6; ctx.lineWidth=2;
+    [[rx,ry,1,1],[rx+rw,ry,-1,1],[rx,ry+rh,1,-1],[rx+rw,ry+rh,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+      ctx.beginPath(); ctx.moveTo(cx+dx*tk,cy); ctx.lineTo(cx,cy); ctx.lineTo(cx,cy+dy*tk); ctx.stroke();
+    });
+    const lbl = isV ? `⚠ No ${miss[0]}${miss.length>1?` +${miss.length-1}`:''}` : '✓ PPE OK';
+    ctx.font='bold 9px Inter,sans-serif';
+    const tw=ctx.measureText(lbl).width, lx=Math.min(rx,W-tw-10), ly=ry-18;
+    ctx.fillStyle=isV?C.vio:C.ok; ctx.fillRect(lx,ly,tw+10,14);
+    ctx.fillStyle=isV?'#fff':'#000'; ctx.textAlign='left'; ctx.fillText(lbl,lx+5,ly+10);
+    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.font='8px Inter,sans-serif';
+    ctx.fillText(`${(w.conf*100).toFixed(0)}%`,rx+2,ry+rh-3);
+  });
+};
+
+// ── Boot ──────────────────────────────────────────────
+buildUI();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

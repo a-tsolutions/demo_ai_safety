@@ -1,0 +1,94 @@
+====================================================
+ PPE AI DETECTION PLATFORM — Quick-Start Guide
+ RSGx Safety Monitor | YOLOv8 + OpenCV
+====================================================
+
+PREREQUISITES
+-------------
+  • Python 3.9 or later
+  • A webcam, IP camera, or RTSP/CCTV stream
+  • Internet access for first run (model auto-download ~6 MB)
+
+STEP 1 — Install dependencies
+------------------------------
+  pip install -r requirements.txt
+
+  (On slower machines add --index-url https://download.pytorch.org/whl/cpu
+   if you want a CPU-only PyTorch build.)
+
+STEP 2 — Run the detector
+--------------------------
+  # Default webcam (index 0)
+  python main.py
+
+  # Specific webcam
+  python main.py --source 1
+
+  # IP camera / RTSP stream
+  python main.py --source "rtsp://user:pass@192.168.0.100:554/stream"
+
+  # GPU (NVIDIA CUDA)
+  python main.py --device cuda
+
+  # Apple Silicon GPU
+  python main.py --device mps
+
+  # Headless / server mode (no display window)
+  python main.py --no-window
+
+STEP 3 — Review logs
+---------------------
+  Violation events are saved to the  logs/  directory as CSV files.
+  Each session creates a new file named:  ppe_log_YYYYMMDD_HHMMSS.csv
+
+  Columns: timestamp | status | missing_ppe | detections | fps
+
+KEYBOARD SHORTCUTS (while window is open)
+------------------------------------------
+  Q  or  Esc  — Quit
+  S           — Save a screenshot to  screenshots/
+
+TUNING
+------
+  Edit  config.py  to adjust:
+  • confidence_threshold  — lower = more detections, more false positives
+  • iou_threshold         — overlap filter for duplicate boxes
+  • frame_skip            — increase to reduce CPU load (e.g. 2 = every 2nd frame)
+  • alert_cooldown        — seconds between repeat violation alerts
+  • camera_width/height   — stream resolution
+
+WHAT GETS DETECTED
+-------------------
+  The default model (keremberke/yolov8m-ppe-detection) detects:
+    Helmet / Hardhat        (present / absent)
+    High-visibility vest    (present / absent)
+    Gloves                  (present / absent)
+    Face mask               (present / absent)
+    Safety glasses          (present / absent — if in training data)
+    Safety boots / shoes    (present / absent)
+    Long pants / trousers   (present / absent — requires fine-tuned model;
+                             "shorts" is automatically treated as a violation)
+    Person                  (general person class)
+
+  GREEN bounding box  = PPE item present
+  RED bounding box    = PPE item missing / violation
+  Top banner colour   = overall frame status
+    Green  → COMPLIANT  (all required PPE detected)
+    Orange → WARNING    (person visible, no PPE class detected)
+    Red    → VIOLATION  (at least one required PPE item missing)
+
+USING A CUSTOM / FINE-TUNED MODEL
+-----------------------------------
+  1. Train or download a .pt weights file
+  2. In config.py set:   model_path = "path/to/your_model.pt"
+  3. Re-run python main.py
+
+TROUBLESHOOTING
+---------------
+  "Could not open source" — check your camera index or RTSP URL
+  "CUDA not available"    — switch to --device cpu
+  Import errors           — run  pip install -r requirements.txt  again
+  Low FPS                 — increase frame_skip in config.py, or use
+                            a smaller model (yolov8n vs yolov8m)
+
+====================================================
